@@ -714,19 +714,23 @@ def set_tempo(ctx: Context, tempo: float) -> str:
 
 
 @mcp.tool()
-def load_instrument_or_effect(ctx: Context, track_index: int, uri: str) -> str:
+def load_instrument_or_effect(ctx: Context, track_index: int, uri: str, is_return: bool = False, is_master: bool = False) -> str:
     """
     Load an instrument or effect onto a track using its URI.
     
     Parameters:
-    - track_index: The index of the track to load the instrument on
+    - track_index: The index of the track to load onto. When is_return is true this is the return-track index; otherwise regular tracks are addressed first, then return tracks, then master (extended index space).
     - uri: The URI of the instrument or effect to load (e.g., 'query:Synths#Instrument%20Rack:Bass:FileId_5116')
+    - is_return: Set true to address a return (aux) track by its return index
+    - is_master: Set true to address the master track's device chain (track_index ignored)
     """
     try:
         ableton = get_ableton_connection()
         result = ableton.send_command("load_browser_item", {
             "track_index": track_index,
-            "item_uri": uri
+            "item_uri": uri,
+            "is_return": is_return,
+            "is_master": is_master
         })
         
         # Check if the instrument was loaded successfully
@@ -1140,19 +1144,23 @@ def set_track_color(ctx: Context, track_index: int, color: int) -> str:
 # ==================== DEVICE MANAGEMENT ====================
 
 @mcp.tool()
-def toggle_device(ctx: Context, track_index: int, device_index: int) -> str:
+def toggle_device(ctx: Context, track_index: int, device_index: int, is_return: bool = False, is_master: bool = False) -> str:
     """
     Toggle a device on or off.
 
     Parameters:
-    - track_index: The index of the track containing the device
+    - track_index: The index of the track containing the device. When is_return is true this is the return-track index; otherwise regular tracks are addressed first, then return tracks, then master (extended index space).
     - device_index: The index of the device on the track
+    - is_return: Set true to address a return (aux) track by its return index
+    - is_master: Set true to address the master track's device chain (track_index ignored)
     """
     try:
         ableton = get_ableton_connection()
         result = ableton.send_command("toggle_device", {
             "track_index": track_index,
-            "device_index": device_index
+            "device_index": device_index,
+            "is_return": is_return,
+            "is_master": is_master
         })
         state = "on" if result.get("is_active") else "off"
         return f"Toggled device '{result.get('device_name')}' {state}"
@@ -1161,19 +1169,23 @@ def toggle_device(ctx: Context, track_index: int, device_index: int) -> str:
         return f"Error toggling device: {str(e)}"
 
 @mcp.tool()
-def delete_device(ctx: Context, track_index: int, device_index: int) -> str:
+def delete_device(ctx: Context, track_index: int, device_index: int, is_return: bool = False, is_master: bool = False) -> str:
     """
     Delete a device from a track.
 
     Parameters:
-    - track_index: The index of the track containing the device
+    - track_index: The index of the track containing the device. When is_return is true this is the return-track index; otherwise regular tracks are addressed first, then return tracks, then master (extended index space).
     - device_index: The index of the device to delete
+    - is_return: Set true to address a return (aux) track by its return index
+    - is_master: Set true to address the master track's device chain (track_index ignored)
     """
     try:
         ableton = get_ableton_connection()
         result = ableton.send_command("delete_device", {
             "track_index": track_index,
-            "device_index": device_index
+            "device_index": device_index,
+            "is_return": is_return,
+            "is_master": is_master
         })
         return f"Deleted device '{result.get('device_name')}' from track {track_index}"
     except Exception as e:

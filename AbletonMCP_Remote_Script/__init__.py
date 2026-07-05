@@ -730,11 +730,15 @@ class AbletonMCP(ControlSurface):
                         elif command_type == "load_instrument_or_effect":
                             track_index = params.get("track_index", 0)
                             uri = params.get("uri", "")
-                            result = self._load_instrument_or_effect(track_index, uri)
+                            is_return = params.get("is_return", False)
+                            is_master = params.get("is_master", False)
+                            result = self._load_instrument_or_effect(track_index, uri, is_return, is_master)
                         elif command_type == "load_browser_item":
                             track_index = params.get("track_index", 0)
                             item_uri = params.get("item_uri", "")
-                            result = self._load_browser_item(track_index, item_uri)
+                            is_return = params.get("is_return", False)
+                            is_master = params.get("is_master", False)
+                            result = self._load_browser_item(track_index, item_uri, is_return, is_master)
                         elif command_type == "set_device_parameter":
                             track_index = params.get("track_index", 0)
                             device_index = params.get("device_index", 0)
@@ -782,11 +786,15 @@ class AbletonMCP(ControlSurface):
                         elif command_type == "toggle_device":
                             track_index = params.get("track_index", 0)
                             device_index = params.get("device_index", 0)
-                            result = self._toggle_device(track_index, device_index)
+                            is_return = params.get("is_return", False)
+                            is_master = params.get("is_master", False)
+                            result = self._toggle_device(track_index, device_index, is_return, is_master)
                         elif command_type == "delete_device":
                             track_index = params.get("track_index", 0)
                             device_index = params.get("device_index", 0)
-                            result = self._delete_device(track_index, device_index)
+                            is_return = params.get("is_return", False)
+                            is_master = params.get("is_master", False)
+                            result = self._delete_device(track_index, device_index, is_return, is_master)
                         # Clip commands
                         elif command_type == "duplicate_clip":
                             track_index = params.get("track_index", 0)
@@ -1706,10 +1714,10 @@ class AbletonMCP(ControlSurface):
             self.log_message("Error searching browser: " + str(e))
             raise
 
-    def _load_instrument_or_effect(self, track_index, uri):
+    def _load_instrument_or_effect(self, track_index, uri, is_return=False, is_master=False):
         """Load an instrument or effect onto a track by URI"""
         try:
-            track = self._validate_track_index(track_index)
+            track = self._resolve_device_host(track_index, is_return, is_master)
 
             app = self.application()
             browser = app.browser
@@ -2652,13 +2660,10 @@ class AbletonMCP(ControlSurface):
 
     # ==================== DEVICE MANAGEMENT ====================
 
-    def _toggle_device(self, track_index, device_index):
+    def _toggle_device(self, track_index, device_index, is_return=False, is_master=False):
         """Toggle a device on/off"""
         try:
-            if track_index < 0 or track_index >= len(self._song.tracks):
-                raise IndexError("Track index out of range")
-
-            track = self._song.tracks[track_index]
+            track = self._resolve_device_host(track_index, is_return, is_master)
 
             if device_index < 0 or device_index >= len(track.devices):
                 raise IndexError("Device index out of range")
@@ -2682,13 +2687,10 @@ class AbletonMCP(ControlSurface):
             self.log_message("Error toggling device: " + str(e))
             raise
 
-    def _delete_device(self, track_index, device_index):
+    def _delete_device(self, track_index, device_index, is_return=False, is_master=False):
         """Delete a device from a track"""
         try:
-            if track_index < 0 or track_index >= len(self._song.tracks):
-                raise IndexError("Track index out of range")
-
-            track = self._song.tracks[track_index]
+            track = self._resolve_device_host(track_index, is_return, is_master)
 
             if device_index < 0 or device_index >= len(track.devices):
                 raise IndexError("Device index out of range")
@@ -4680,13 +4682,10 @@ class AbletonMCP(ControlSurface):
     
     
     
-    def _load_browser_item(self, track_index, item_uri):
+    def _load_browser_item(self, track_index, item_uri, is_return=False, is_master=False):
         """Load a browser item onto a track by its URI"""
         try:
-            if track_index < 0 or track_index >= len(self._song.tracks):
-                raise IndexError("Track index out of range")
-            
-            track = self._song.tracks[track_index]
+            track = self._resolve_device_host(track_index, is_return, is_master)
             
             # Access the application's browser instance instead of creating a new one
             app = self.application()
