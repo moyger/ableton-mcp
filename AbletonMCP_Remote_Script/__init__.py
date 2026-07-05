@@ -266,7 +266,9 @@ class AbletonMCP(ControlSurface):
             elif command_type == "get_device_parameters":
                 track_index = params.get("track_index", 0)
                 device_index = params.get("device_index", 0)
-                response["result"] = self._get_device_parameters(track_index, device_index)
+                is_return = params.get("is_return", False)
+                is_master = params.get("is_master", False)
+                response["result"] = self._get_device_parameters(track_index, device_index, is_return, is_master)
             # Scene queries
             elif command_type == "get_all_scenes":
                 response["result"] = self._get_all_scenes()
@@ -738,7 +740,9 @@ class AbletonMCP(ControlSurface):
                             device_index = params.get("device_index", 0)
                             parameter_index = params.get("parameter_index", 0)
                             value = params.get("value", 0.0)
-                            result = self._set_device_parameter(track_index, device_index, parameter_index, value)
+                            is_return = params.get("is_return", False)
+                            is_master = params.get("is_master", False)
+                            result = self._set_device_parameter(track_index, device_index, parameter_index, value, is_return, is_master)
                         # Scene commands
                         elif command_type == "create_scene":
                             index = params.get("index", -1)
@@ -1014,7 +1018,9 @@ class AbletonMCP(ControlSurface):
                         elif command_type == "get_device_by_name":
                             track_index = params.get("track_index", 0)
                             device_name = params.get("device_name", "")
-                            result = self._get_device_by_name(track_index, device_name)
+                            is_return = params.get("is_return", False)
+                            is_master = params.get("is_master", False)
+                            result = self._get_device_by_name(track_index, device_name, is_return, is_master)
                         elif command_type == "load_device_preset":
                             track_index = params.get("track_index", 0)
                             device_index = params.get("device_index", 0)
@@ -2126,13 +2132,34 @@ class AbletonMCP(ControlSurface):
             self.log_message("Error deleting clip: " + str(e))
             raise
 
-    def _get_device_parameters(self, track_index, device_index):
+    def _resolve_device_host(self, track_index, is_return=False, is_master=False):
+        """Resolve the track/return/master that hosts a device chain.
+
+        Supports explicit is_return / is_master flags. Without them, track_index
+        uses an extended address space: regular tracks first, then return tracks,
+        then the master track (so callers can reach return/master device chains
+        without a tool-schema change).
+        """
+        if is_master:
+            return self._song.master_track
+        if is_return:
+            if track_index < 0 or track_index >= len(self._song.return_tracks):
+                raise IndexError("Return track index out of range")
+            return self._song.return_tracks[track_index]
+        n_tracks = len(self._song.tracks)
+        n_returns = len(self._song.return_tracks)
+        if 0 <= track_index < n_tracks:
+            return self._song.tracks[track_index]
+        if n_tracks <= track_index < n_tracks + n_returns:
+            return self._song.return_tracks[track_index - n_tracks]
+        if track_index == n_tracks + n_returns:
+            return self._song.master_track
+        raise IndexError("Track index out of range")
+
+    def _get_device_parameters(self, track_index, device_index, is_return=False, is_master=False):
         """Get all parameters from a device"""
         try:
-            if track_index < 0 or track_index >= len(self._song.tracks):
-                raise IndexError("Track index out of range")
-
-            track = self._song.tracks[track_index]
+            track = self._resolve_device_host(track_index, is_return, is_master)
 
             if device_index < 0 or device_index >= len(track.devices):
                 raise IndexError("Device index out of range")
@@ -2167,13 +2194,10 @@ class AbletonMCP(ControlSurface):
             self.log_message("Error getting device parameters: " + str(e))
             raise
 
-    def _set_device_parameter(self, track_index, device_index, parameter_index, value):
+    def _set_device_parameter(self, track_index, device_index, parameter_index, value, is_return=False, is_master=False):
         """Set a device parameter value"""
         try:
-            if track_index < 0 or track_index >= len(self._song.tracks):
-                raise IndexError("Track index out of range")
-
-            track = self._song.tracks[track_index]
+            track = self._resolve_device_host(track_index, is_return, is_master)
 
             if device_index < 0 or device_index >= len(track.devices):
                 raise IndexError("Device index out of range")
@@ -4360,10 +4384,10 @@ class AbletonMCP(ControlSurface):
     # Device Presets and Rack Chains
     # =========================================================================
 
-    def _get_device_by_name(self, track_index, device_name):
+    def _get_device_by_name(self, track_index, device_name, is_return=False, is_master=False):
         """Find a device by name and return its info"""
         try:
-            track = self._validate_track_index(track_index)
+            track = self._resolve_device_host(track_index, is_return, is_master)
 
             for i, device in enumerate(track.devices):
                 if device.name.lower() == device_name.lower():

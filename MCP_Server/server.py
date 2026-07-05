@@ -806,19 +806,23 @@ def stop_playback(ctx: Context) -> str:
         return f"Error stopping playback: {str(e)}"
 
 @mcp.tool()
-def get_device_parameters(ctx: Context, track_index: int, device_index: int) -> str:
+def get_device_parameters(ctx: Context, track_index: int, device_index: int, is_return: bool = False, is_master: bool = False) -> str:
     """
     Get all parameters from a device on a track.
 
     Parameters:
-    - track_index: The index of the track containing the device
+    - track_index: The index of the track containing the device. When is_return is true this is the return-track index; otherwise regular tracks are addressed first, then return tracks, then master (extended index space).
     - device_index: The index of the device on the track
+    - is_return: Set true to address a return (aux) track by its return index
+    - is_master: Set true to address the master track's device chain (track_index ignored)
     """
     try:
         ableton = get_ableton_connection()
         result = ableton.send_command("get_device_parameters", {
             "track_index": track_index,
-            "device_index": device_index
+            "device_index": device_index,
+            "is_return": is_return,
+            "is_master": is_master
         })
         return json.dumps(result, indent=2)
     except Exception as e:
@@ -826,15 +830,17 @@ def get_device_parameters(ctx: Context, track_index: int, device_index: int) -> 
         return f"Error getting device parameters: {str(e)}"
 
 @mcp.tool()
-def set_device_parameter(ctx: Context, track_index: int, device_index: int, parameter_index: int, value: float) -> str:
+def set_device_parameter(ctx: Context, track_index: int, device_index: int, parameter_index: int, value: float, is_return: bool = False, is_master: bool = False) -> str:
     """
     Set a device parameter value.
 
     Parameters:
-    - track_index: The index of the track containing the device
+    - track_index: The index of the track containing the device. When is_return is true this is the return-track index; otherwise regular tracks are addressed first, then return tracks, then master (extended index space).
     - device_index: The index of the device on the track
     - parameter_index: The index of the parameter to set
     - value: The new value for the parameter (will be clamped to valid range)
+    - is_return: Set true to address a return (aux) track by its return index
+    - is_master: Set true to address the master track's device chain (track_index ignored)
     """
     try:
         ableton = get_ableton_connection()
@@ -842,7 +848,9 @@ def set_device_parameter(ctx: Context, track_index: int, device_index: int, para
             "track_index": track_index,
             "device_index": device_index,
             "parameter_index": parameter_index,
-            "value": value
+            "value": value,
+            "is_return": is_return,
+            "is_master": is_master
         })
         return f"Set {result.get('parameter_name')} to {result.get('value')} (range: {result.get('min')} - {result.get('max')})"
     except Exception as e:
@@ -2698,19 +2706,23 @@ def get_track_monitoring(ctx: Context, track_index: int) -> str:
 # ==================== DEVICE PRESETS & RACK CHAINS ====================
 
 @mcp.tool()
-def get_device_by_name(ctx: Context, track_index: int, device_name: str) -> str:
+def get_device_by_name(ctx: Context, track_index: int, device_name: str, is_return: bool = False, is_master: bool = False) -> str:
     """
     Find a device by name and get its parameters.
 
     Parameters:
-    - track_index: The index of the track
+    - track_index: The index of the track. When is_return is true this is the return-track index; otherwise regular tracks are addressed first, then return tracks, then master (extended index space).
     - device_name: The name of the device to find
+    - is_return: Set true to address a return (aux) track by its return index
+    - is_master: Set true to address the master track's device chain (track_index ignored)
     """
     try:
         ableton = get_ableton_connection()
         result = ableton.send_command("get_device_by_name", {
             "track_index": track_index,
-            "device_name": device_name
+            "device_name": device_name,
+            "is_return": is_return,
+            "is_master": is_master
         })
         return json.dumps(result, indent=2)
     except Exception as e:
